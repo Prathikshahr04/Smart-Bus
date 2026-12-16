@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Bus Monitoring</title>
+<style>
+body{font-family:Arial;background:#eef3f9;margin:0;color:#172554}
+header{background:#123b68;color:white;text-align:center;padding:25px}
+main{max-width:1000px;margin:30px auto;padding:15px}
+.cards{display:flex;gap:15px;flex-wrap:wrap}
+.card{background:white;padding:20px;flex:1;min-width:150px;border-radius:10px}
+table{width:100%;background:white;border-collapse:collapse;margin-top:20px}
+th,td{padding:15px;text-align:left;border-bottom:1px solid #ddd}
+th{background:#dbeafe}
+</style>
+</head>
+<body>
+<header>
+<h1>Smart Bus Monitoring System</h1>
+<p>Smart Public Transportation Dashboard</p>
+</header>
+<main>
+<h2>Dashboard Overview</h2>
+<div class="cards">
+<div class="card">Total Buses<h2 id="total">{{ buses|length }}</h2></div>
+<div class="card">On Time<h2 id="ontime">0</h2></div>
+<div class="card">Delayed<h2 id="delayed">0</h2></div>
+</div>
+<h2>Bus Information</h2>
+<table>
+<thead><tr><th>Bus Number</th><th>Route</th><th>Status</th><th>Passenger Crowd</th></tr></thead>
+<tbody id="busTable">
+{% for bus in buses %}
+<tr>
+<td>{{ bus.number }}</td>
+<td>{{ bus.route }}</td>
+<td>{{ bus.status }}</td>
+<td>{{ bus.crowd }}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</main>
+<script>
+async function refreshDashboard(){
+const response=await fetch("/api/buses");
+const buses=await response.json();
+document.getElementById("total").textContent=buses.length;
+document.getElementById("ontime").textContent=buses.filter(b=>b.status==="On Time").length;
+document.getElementById("delayed").textContent=buses.filter(b=>b.status==="Delayed").length;
+}
+refreshDashboard();
+</script>
+</body>
+</html>
