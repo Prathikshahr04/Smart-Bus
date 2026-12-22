@@ -1,0 +1,484 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartBus - Live Bus Tracking</title>
+
+    <!-- Leaflet Map CSS -->
+    <link rel="stylesheet"
+          href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            background: #f1f5f9;
+            color: #1e293b;
+        }
+
+        header {
+            background: #172554;
+            color: white;
+            padding: 25px 5%;
+        }
+
+        header h1 {
+            margin-bottom: 8px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 30px auto;
+            padding: 0 20px;
+        }
+
+        .topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin-bottom: 25px;
+        }
+
+        button {
+            border: none;
+            border-radius: 7px;
+            padding: 11px 17px;
+            cursor: pointer;
+            color: white;
+            background: #2563eb;
+            font-weight: bold;
+        }
+
+        button:hover {
+            opacity: 0.85;
+        }
+
+        .search-box {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 25px;
+        }
+
+        input {
+            padding: 11px;
+            border: 1px solid #cbd5e1;
+            border-radius: 7px;
+            min-width: 230px;
+        }
+
+        .map-section {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 25px;
+            box-shadow: 0 3px 12px #0000000d;
+        }
+
+        #map {
+            width: 100%;
+            height: 430px;
+            margin-top: 15px;
+            border-radius: 10px;
+            z-index: 1;
+        }
+
+        .map-note {
+            margin-top: 12px;
+            color: #64748b;
+            font-size: 13px;
+        }
+
+        .bus-card {
+            background: white;
+            padding: 22px;
+            border-radius: 12px;
+            margin-bottom: 18px;
+            box-shadow: 0 3px 12px #0000000d;
+        }
+
+        .bus-card h2 {
+            color: #1d4ed8;
+            margin-bottom: 15px;
+        }
+
+        .details {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+        }
+
+        .detail {
+            background: #f8fafc;
+            padding: 13px;
+            border-radius: 8px;
+        }
+
+        .detail small {
+            display: block;
+            color: #64748b;
+            margin-bottom: 7px;
+        }
+
+        .verify {
+            background: #0891b2;
+            margin-top: 15px;
+        }
+
+        .message {
+            margin-top: 12px;
+            font-weight: bold;
+        }
+
+        .success {
+            color: #15803d;
+        }
+
+        .error {
+            color: #dc2626;
+        }
+
+        #loading {
+            margin: 20px 0;
+        }
+
+        @media(max-width: 650px) {
+            .details {
+                grid-template-columns: 1fr;
+            }
+
+            #map {
+                height: 320px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>🚌 SmartBus</h1>
+    <p>Live Bus Tracking and Passenger Information System</p>
+</header>
+
+<div class="container">
+
+    <div class="topbar">
+        <div>
+            <h2>Passenger Dashboard</h2>
+            <p>Find buses and track their current locations.</p>
+        </div>
+
+        <button onclick="loadBuses()">↻ Refresh Buses</button>
+    </div>
+
+    <!-- MAP SECTION -->
+    <div class="map-section">
+        <h2>📍 Live Bus Location Map</h2>
+        <p>View the current location of available buses.</p>
+
+        <div id="map"></div>
+
+        <p class="map-note">
+            Bus locations are simulated and updated by the admin.
+            Location information refreshes every 5 seconds.
+        </p>
+    </div>
+
+    <!-- SEARCH SECTION -->
+    <div class="search-box">
+        <input
+            type="text"
+            id="searchInput"
+            placeholder="Enter bus number or route..."
+        >
+
+        <button onclick="searchBuses()">Search</button>
+        <button onclick="resetSearch()">Show All</button>
+    </div>
+
+    <p id="loading">Loading bus information...</p>
+
+    <div id="busList"></div>
+
+</div>
+
+<!-- Leaflet Map JavaScript -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+
+    let allBuses = [];
+    let map;
+    let busMarkers = {};
+
+    // GET BUS COORDINATES
+    function getLatitude(bus) {
+        return Number(bus.latitude ?? bus.lat);
+    }
+
+    function getLongitude(bus) {
+        return Number(bus.longitude ?? bus.lng ?? bus.lon);
+    }
+
+    // INITIALIZE MAP
+    function initializeMap() {
+
+        if (typeof L === "undefined") {
+            document.getElementById("loading").textContent =
+                "Map library could not load. Check your internet connection.";
+            return;
+        }
+
+        map = L.map("map").setView([12.2958, 76.6394], 9);
+
+        L.tileLayer(
+            "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+            {
+                attribution: "&copy; OpenStreetMap contributors",
+                maxZoom: 19
+            }
+        ).addTo(map);
+    }
+
+    // PREVENT HTML INJECTION
+    function escapeHTML(value) {
+        return String(value ?? "").replace(/[&<>"']/g, function(char) {
+            return {
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#39;"
+            }[char];
+        });
+    }
+
+    // UPDATE MAP MARKERS
+    function updateMap(buses) {
+
+        if (!map) return;
+
+        const currentIds = new Set();
+
+        buses.forEach(bus => {
+
+            const lat = getLatitude(bus);
+            const lon = getLongitude(bus);
+
+            if (
+                !Number.isFinite(lat) ||
+                !Number.isFinite(lon) ||
+                lat < -90 || lat > 90 ||
+                lon < -180 || lon > 180
+            ) {
+                return;
+            }
+
+            currentIds.add(String(bus.id));
+
+            const popup = `
+                <b>Bus ${escapeHTML(bus.number)}</b><br>
+                Route: ${escapeHTML(bus.route)}<br>
+                Status: ${escapeHTML(bus.status)}<br>
+                Crowd: ${escapeHTML(bus.crowd)}
+            `;
+
+            if (busMarkers[bus.id]) {
+
+                busMarkers[bus.id].setLatLng([lat, lon]);
+                busMarkers[bus.id].setPopupContent(popup);
+
+            } else {
+
+                busMarkers[bus.id] =
+                    L.marker([lat, lon]).addTo(map);
+
+                busMarkers[bus.id].bindPopup(popup);
+            }
+
+        });
+
+        // Remove markers for buses no longer in the list
+        Object.keys(busMarkers).forEach(id => {
+            if (!currentIds.has(String(id))) {
+                map.removeLayer(busMarkers[id]);
+                delete busMarkers[id];
+            }
+        });
+    }
+
+    // LOAD BUS INFORMATION
+    async function loadBuses() {
+
+        const loading = document.getElementById("loading");
+
+        try {
+
+            const response = await fetch("/api/buses");
+
+            if (!response.ok) {
+                throw new Error("Could not load buses. Please log in again.");
+            }
+
+            allBuses = await response.json();
+
+            displayBuses(allBuses);
+            updateMap(allBuses);
+
+            const located = allBuses.filter(bus =>
+                Number.isFinite(getLatitude(bus)) &&
+                Number.isFinite(getLongitude(bus))
+            ).length;
+
+            loading.textContent =
+                "Showing " + allBuses.length +
+                " buses | Locations available: " + located;
+
+        } catch (error) {
+
+            loading.textContent = "Error: " + error.message;
+
+        }
+    }
+
+    // DISPLAY BUS CARDS
+    function displayBuses(buses) {
+
+        const busList = document.getElementById("busList");
+
+        busList.innerHTML = "";
+
+        if (buses.length === 0) {
+            busList.innerHTML = "<p>No matching buses found.</p>";
+            return;
+        }
+
+        buses.forEach(bus => {
+
+            const card = document.createElement("div");
+
+            card.className = "bus-card";
+
+            const lat = getLatitude(bus);
+            const lon = getLongitude(bus);
+
+            const locationText =
+                Number.isFinite(lat) && Number.isFinite(lon)
+                ? lat.toFixed(5) + ", " + lon.toFixed(5)
+                : "Location not available";
+
+            card.innerHTML = `
+
+                <h2>🚌 Bus ${escapeHTML(bus.number)}</h2>
+
+                <div class="details">
+
+                    <div class="detail">
+                        <small>Route</small>
+                        <strong>${escapeHTML(bus.route)}</strong>
+                    </div>
+
+                    <div class="detail">
+                        <small>Bus Status</small>
+                        <strong>${escapeHTML(bus.status)}</strong>
+                    </div>
+
+                    <div class="detail">
+                        <small>Passenger Crowd</small>
+                        <strong>${escapeHTML(bus.crowd)}</strong>
+                    </div>
+
+                    <div class="detail">
+                        <small>Current Location</small>
+                        <strong>${escapeHTML(locationText)}</strong>
+                    </div>
+
+                </div>
+
+                <button class="verify"
+                    onclick="verifyRoute(${Number(bus.id)})">
+                    Verify Route
+                </button>
+
+                <p class="message" id="message-${Number(bus.id)}"></p>
+            `;
+
+            busList.appendChild(card);
+
+        });
+    }
+
+    // SEARCH BUSES
+    function searchBuses() {
+
+        const query = document
+            .getElementById("searchInput")
+            .value.trim()
+            .toLowerCase();
+
+        const filtered = allBuses.filter(bus =>
+
+            String(bus.number ?? "").toLowerCase().includes(query) ||
+            String(bus.route ?? "").toLowerCase().includes(query)
+
+        );
+
+        displayBuses(filtered);
+        updateMap(filtered);
+    }
+
+    // SHOW ALL BUSES
+    function resetSearch() {
+
+        document.getElementById("searchInput").value = "";
+
+        displayBuses(allBuses);
+        updateMap(allBuses);
+    }
+
+    // VERIFY ROUTE
+    function verifyRoute(busId) {
+
+        const bus = allBuses.find(
+            b => Number(b.id) === Number(busId)
+        );
+
+        const message =
+            document.getElementById("message-" + busId);
+
+        if (bus) {
+
+            message.className = "message success";
+
+            message.textContent =
+                "✓ Route verified: " + bus.route +
+                " | Bus: " + bus.number;
+
+        }
+    }
+
+    // SEARCH WHILE TYPING
+    document.getElementById("searchInput")
+        .addEventListener("input", searchBuses);
+
+    // START APPLICATION
+    initializeMap();
+    loadBuses();
+
+    // AUTOMATIC REFRESH EVERY 5 SECONDS
+    setInterval(loadBuses, 5000);
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,240 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartBus Admin Dashboard</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            margin: 0;
+            background: #f1f5f9;
+            color: #1e293b;
+        }
+
+        header {
+            background: #172554;
+            color: white;
+            padding: 22px 5%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        header a {
+            color: white;
+            text-decoration: none;
+            background: #dc2626;
+            padding: 10px 16px;
+            border-radius: 6px;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 30px auto;
+            padding: 0 20px;
+        }
+
+        .card {
+            background: white;
+            padding: 24px;
+            margin-bottom: 20px;
+            border-radius: 12px;
+            box-shadow: 0 3px 12px #0000000d;
+        }
+
+        .bus {
+            border-bottom: 1px solid #e2e8f0;
+            padding: 20px 0;
+        }
+
+        .bus:last-child {
+            border-bottom: none;
+        }
+
+        .bus h3 {
+            color: #1d4ed8;
+        }
+
+        select, button {
+            padding: 11px;
+            margin: 6px 5px 6px 0;
+            border-radius: 6px;
+            border: 1px solid #cbd5e1;
+        }
+
+        button {
+            background: #2563eb;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        .message {
+            font-weight: bold;
+            margin-top: 8px;
+        }
+
+        @media(max-width: 600px) {
+            header {
+                padding: 18px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <div>
+        <h1>🚌 SmartBus Admin</h1>
+        <p>Welcome, {{ session.username }}</p>
+    </div>
+
+    <a href="/logout">Logout</a>
+</header>
+
+<div class="container">
+
+    <div class="card">
+        <h2>Bus Management</h2>
+        <p>Manage bus status and passenger crowd levels.</p>
+        <button onclick="loadBuses()">Refresh Buses</button>
+        <div id="busList">Loading buses...</div>
+    </div>
+
+</div>
+
+<script>
+    async function loadBuses() {
+        const busList = document.getElementById("busList");
+        busList.textContent = "Loading buses...";
+
+        try {
+            const response = await fetch("/api/buses");
+
+            if (!response.ok) {
+                throw new Error("Unable to load buses");
+            }
+
+            const buses = await response.json();
+            busList.innerHTML = "";
+
+            buses.forEach(bus => {
+                const div = document.createElement("div");
+                div.className = "bus";
+
+                const heading = document.createElement("h3");
+                heading.textContent = bus.number;
+
+                const route = document.createElement("p");
+                route.textContent = "Route: " + bus.route;
+
+                const statusLabel = document.createElement("label");
+                statusLabel.textContent = "Bus Status: ";
+
+                const status = document.createElement("select");
+                status.id = "status-" + bus.id;
+
+                ["On Time", "Delayed"].forEach(value => {
+                    const option = document.createElement("option");
+                    option.value = value;
+                    option.textContent = value;
+                    status.appendChild(option);
+                });
+
+                status.value = bus.status;
+
+                const crowdLabel = document.createElement("label");
+                crowdLabel.textContent = "Crowd Level: ";
+
+                const crowd = document.createElement("select");
+                crowd.id = "crowd-" + bus.id;
+
+                ["Low", "Medium", "High"].forEach(value => {
+                    const option = document.createElement("option");
+                    option.value = value;
+                    option.textContent = value;
+                    crowd.appendChild(option);
+                });
+
+                crowd.value = bus.crowd;
+
+                const update = document.createElement("button");
+                update.textContent = "Update Bus";
+                update.onclick = () => updateBus(bus.id);
+
+                const message = document.createElement("p");
+                message.id = "message-" + bus.id;
+                message.className = "message";
+
+                div.append(
+                    heading,
+                    route,
+                    statusLabel,
+                    status,
+                    crowdLabel,
+                    crowd,
+                    update,
+                    message
+                );
+
+                busList.appendChild(div);
+            });
+
+        } catch (error) {
+            busList.textContent = error.message;
+        }
+    }
+
+    async function updateBus(id) {
+        const status = document.getElementById("status-" + id).value;
+        const crowd = document.getElementById("crowd-" + id).value;
+        const message = document.getElementById("message-" + id);
+
+        message.textContent = "Updating...";
+
+        try {
+            const response = await fetch("/api/buses/" + id, {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    status: status,
+                    crowd: crowd
+                })
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.error || "Update failed");
+            }
+
+            message.style.color = "green";
+            message.textContent = "Bus updated successfully!";
+
+        } catch (error) {
+            message.style.color = "red";
+            message.textContent = error.message;
+        }
+    }
+
+    loadBuses();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,578 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartBus Admin Dashboard</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            margin: 0;
+            background: #f1f5f9;
+            color: #1e293b;
+        }
+
+        header {
+            background: #172554;
+            color: white;
+            padding: 22px 5%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        header a {
+            color: white;
+            text-decoration: none;
+            background: #dc2626;
+            padding: 10px 16px;
+            border-radius: 6px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 30px auto;
+            padding: 0 20px;
+        }
+
+        .card {
+            background: white;
+            padding: 24px;
+            margin-bottom: 20px;
+            border-radius: 12px;
+            box-shadow: 0 3px 12px #0000000d;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat {
+            background: white;
+            padding: 18px;
+            border-radius: 10px;
+            box-shadow: 0 3px 12px #0000000d;
+        }
+
+        .stat small {
+            display: block;
+            color: #64748b;
+            margin-bottom: 8px;
+        }
+
+        .stat strong {
+            font-size: 25px;
+        }
+
+        .bus {
+            border-bottom: 1px solid #e2e8f0;
+            padding: 22px 0;
+        }
+
+        .bus:last-child {
+            border-bottom: none;
+        }
+
+        .bus h3 {
+            color: #1d4ed8;
+            margin-bottom: 8px;
+        }
+
+        .bus-details {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin: 15px 0;
+        }
+
+        .detail {
+            background: #f8fafc;
+            padding: 12px;
+            border-radius: 7px;
+            overflow-wrap: anywhere;
+        }
+
+        .detail small {
+            display: block;
+            color: #64748b;
+            margin-bottom: 6px;
+        }
+
+        select, button {
+            padding: 11px;
+            margin: 6px 5px 6px 0;
+            border-radius: 6px;
+            border: 1px solid #cbd5e1;
+        }
+
+        button {
+            background: #2563eb;
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        button:hover {
+            opacity: 0.85;
+        }
+
+        .pause {
+            background: #dc2626;
+        }
+
+        .resume {
+            background: #15803d;
+        }
+
+        .progress-track {
+            height: 9px;
+            background: #e2e8f0;
+            border-radius: 20px;
+            overflow: hidden;
+            margin-top: 8px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: #2563eb;
+        }
+
+        .message {
+            font-weight: bold;
+            margin-top: 8px;
+        }
+
+        .paused-label {
+            color: #dc2626;
+            font-weight: bold;
+        }
+
+        .running-label {
+            color: #15803d;
+            font-weight: bold;
+        }
+
+        @media(max-width: 750px) {
+            .stats {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .bus-details {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media(max-width: 500px) {
+            .bus-details {
+                grid-template-columns: 1fr;
+            }
+
+            header {
+                padding: 18px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <div>
+        <h1>🚌 SmartBus Admin</h1>
+        <p>Welcome, {{ session.username }}</p>
+    </div>
+
+    <a href="/logout">Logout</a>
+</header>
+
+<div class="container">
+
+    <div class="card">
+        <h2>Admin Control Panel</h2>
+        <p>Monitor and manage all simulated buses.</p>
+        <button onclick="loadBuses()">↻ Refresh Buses</button>
+    </div>
+
+    <div class="stats">
+
+        <div class="stat">
+            <small>Total Buses</small>
+            <strong id="total">0</strong>
+        </div>
+
+        <div class="stat">
+            <small>Moving Buses</small>
+            <strong id="moving">0</strong>
+        </div>
+
+        <div class="stat">
+            <small>Paused Buses</small>
+            <strong id="paused">0</strong>
+        </div>
+
+        <div class="stat">
+            <small>High Crowd</small>
+            <strong id="highCrowd">0</strong>
+        </div>
+
+    </div>
+
+    <div class="card">
+
+        <h2>Bus Management</h2>
+
+        <p>
+            Change bus status, passenger crowd, and control simulated
+            bus movement.
+        </p>
+
+        <p id="loading">Loading buses...</p>
+
+        <div id="busList"></div>
+
+    </div>
+
+</div>
+
+<script>
+
+    let allBuses = [];
+
+    // =====================================
+    // LOAD ALL BUSES
+    // =====================================
+
+    async function loadBuses() {
+
+        const busList = document.getElementById("busList");
+
+        document.getElementById("loading").textContent =
+            "Refreshing bus information...";
+
+        try {
+
+            const response = await fetch("/api/buses");
+
+            if (!response.ok) {
+                throw new Error("Unable to load buses. Please log in again.");
+            }
+
+            allBuses = await response.json();
+
+            updateStatistics();
+
+            displayBuses();
+
+            document.getElementById("loading").textContent =
+                "Showing " + allBuses.length + " buses.";
+
+        } catch (error) {
+
+            document.getElementById("loading").textContent =
+                error.message;
+
+        }
+
+    }
+
+    // =====================================
+    // UPDATE SUMMARY
+    // =====================================
+
+    function updateStatistics() {
+
+        document.getElementById("total").textContent =
+            allBuses.length;
+
+        document.getElementById("moving").textContent =
+            allBuses.filter(bus => !bus.paused).length;
+
+        document.getElementById("paused").textContent =
+            allBuses.filter(bus => bus.paused).length;
+
+        document.getElementById("highCrowd").textContent =
+            allBuses.filter(bus => bus.crowd === "High").length;
+
+    }
+
+    // =====================================
+    // DISPLAY BUSES
+    // =====================================
+
+    function displayBuses() {
+
+        const busList = document.getElementById("busList");
+
+        busList.innerHTML = "";
+
+        allBuses.forEach(bus => {
+
+            const div = document.createElement("div");
+
+            div.className = "bus";
+
+            const progress = Math.max(
+                0,
+                Math.min(100, Number(bus.progress_percent || 0))
+            );
+
+            const lat = Number(bus.latitude ?? bus.lat);
+            const lon = Number(bus.longitude ?? bus.lng ?? bus.lon);
+
+            const location =
+                Number.isFinite(lat) && Number.isFinite(lon)
+                ? lat.toFixed(5) + ", " + lon.toFixed(5)
+                : "Unavailable";
+
+            const pauseButton = bus.paused
+                ? `<button class="resume" onclick="controlBus(${Number(bus.id)}, false)">
+                       Resume Bus
+                   </button>`
+                : `<button class="pause" onclick="controlBus(${Number(bus.id)}, true)">
+                       Pause Bus
+                   </button>`;
+
+            const movementStatus = bus.paused
+                ? `<span class="paused-label">PAUSED</span>`
+                : `<span class="running-label">RUNNING</span>`;
+
+            div.innerHTML = `
+
+                <h3>🚌 ${escapeHTML(bus.number)}</h3>
+
+                <p><strong>Route:</strong> ${escapeHTML(bus.route)}</p>
+
+                <div class="bus-details">
+
+                    <div class="detail">
+                        <small>Bus Status</small>
+                        <strong>${escapeHTML(bus.status)}</strong>
+                    </div>
+
+                    <div class="detail">
+                        <small>Passenger Crowd</small>
+                        <strong>${escapeHTML(bus.crowd)}</strong>
+                    </div>
+
+                    <div class="detail">
+                        <small>Direction</small>
+                        <strong>${escapeHTML(bus.direction_text || "Outbound")}</strong>
+                    </div>
+
+                    <div class="detail">
+                        <small>Current Location</small>
+                        <strong>${escapeHTML(location)}</strong>
+                    </div>
+
+                    <div class="detail">
+                        <small>Next Stop</small>
+                        <strong>${escapeHTML(bus.next_stop || "Unknown")}</strong>
+                    </div>
+
+                    <div class="detail">
+                        <small>Estimated Arrival</small>
+                        <strong>${Number(bus.eta_minutes || 0).toFixed(1)} minutes</strong>
+                    </div>
+
+                </div>
+
+                <div>
+                    <strong>Journey Progress: ${progress.toFixed(1)}%</strong>
+
+                    <div class="progress-track">
+                        <div class="progress-fill"
+                             style="width:${progress}%">
+                        </div>
+                    </div>
+                </div>
+
+                <p style="margin-top:12px">
+                    Simulation: ${movementStatus}
+                </p>
+
+                <div style="margin-top:12px">
+
+                    <label for="status-${Number(bus.id)}">
+                        Bus Status:
+                    </label>
+
+                    <select id="status-${Number(bus.id)}">
+                        <option value="On Time">On Time</option>
+                        <option value="Delayed">Delayed</option>
+                        <option value="Stopped">Stopped</option>
+                    </select>
+
+                    <label for="crowd-${Number(bus.id)}">
+                        Crowd:
+                    </label>
+
+                    <select id="crowd-${Number(bus.id)}">
+                        <option value="Low">Low</option>
+                        <option value="Medium">Medium</option>
+                        <option value="High">High</option>
+                    </select>
+
+                    <button onclick="updateBus(${Number(bus.id)})">
+                        Update Bus
+                    </button>
+
+                    ${pauseButton}
+
+                </div>
+
+                <p class="message" id="message-${Number(bus.id)}"></p>
+
+            `;
+
+            busList.appendChild(div);
+
+            document.getElementById("status-" + bus.id).value =
+                bus.status;
+
+            document.getElementById("crowd-" + bus.id).value =
+                bus.crowd;
+
+        });
+
+    }
+
+    // =====================================
+    // HTML SAFETY
+    // =====================================
+
+    function escapeHTML(value) {
+
+        return String(value ?? "").replace(/[&<>"']/g, char => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        })[char]);
+
+    }
+
+    // =====================================
+    // UPDATE BUS STATUS AND CROWD
+    // =====================================
+
+    async function updateBus(id) {
+
+        const status = document.getElementById("status-" + id).value;
+
+        const crowd = document.getElementById("crowd-" + id).value;
+
+        const message = document.getElementById("message-" + id);
+
+        message.style.color = "#475569";
+        message.textContent = "Updating...";
+
+        try {
+
+            const response = await fetch("/api/buses/" + id, {
+
+                method: "PUT",
+
+                headers: {
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify({
+                    status: status,
+                    crowd: crowd
+                })
+
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.error || "Update failed");
+            }
+
+            message.style.color = "green";
+            message.textContent = "✓ Bus updated successfully!";
+
+            await loadBuses();
+
+        } catch (error) {
+
+            message.style.color = "red";
+            message.textContent = error.message;
+
+        }
+
+    }
+
+    // =====================================
+    // PAUSE / RESUME SIMULATION
+    // =====================================
+
+    async function controlBus(id, paused) {
+
+        const message = document.getElementById("message-" + id);
+
+        message.style.color = "#475569";
+
+        message.textContent = paused
+            ? "Pausing bus..."
+            : "Resuming bus...";
+
+        try {
+
+            const response = await fetch(
+                "/api/buses/" + id + "/simulation",
+                {
+                    method: "PUT",
+
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+
+                    body: JSON.stringify({
+                        paused: paused
+                    })
+                }
+            );
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.error || "Simulation update failed");
+            }
+
+            await loadBuses();
+
+        } catch (error) {
+
+            message.style.color = "red";
+            message.textContent = error.message;
+
+        }
+
+    }
+
+    // =====================================
+    // START AND AUTOMATIC REFRESH
+    // =====================================
+
+    loadBuses();
+
+    setInterval(loadBuses, 5000);
+
+</script>
+
+</body>
+</html>

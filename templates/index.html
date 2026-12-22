@@ -1,56 +1,925 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Smart Bus Monitoring</title>
-<style>
-body{font-family:Arial;background:#eef3f9;margin:0;color:#172554}
-header{background:#123b68;color:white;text-align:center;padding:25px}
-main{max-width:1000px;margin:30px auto;padding:15px}
-.cards{display:flex;gap:15px;flex-wrap:wrap}
-.card{background:white;padding:20px;flex:1;min-width:150px;border-radius:10px}
-table{width:100%;background:white;border-collapse:collapse;margin-top:20px}
-th,td{padding:15px;text-align:left;border-bottom:1px solid #ddd}
-th{background:#dbeafe}
-</style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartBus - Live City Bus Tracking</title>
+
+    <link rel="stylesheet"
+          href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            background: #f1f5f9;
+            color: #1e293b;
+        }
+
+        header {
+            background: #172554;
+            color: white;
+            padding: 25px 5%;
+        }
+
+        header h1 {
+            margin-bottom: 8px;
+        }
+
+        .container {
+            max-width: 1250px;
+            margin: 30px auto;
+            padding: 0 20px;
+        }
+
+        .topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 22px;
+        }
+
+        button {
+            border: none;
+            border-radius: 7px;
+            padding: 11px 17px;
+            cursor: pointer;
+            color: white;
+            background: #2563eb;
+            font-weight: bold;
+        }
+
+        button:hover {
+            opacity: 0.85;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            margin-bottom: 22px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 18px;
+            border-radius: 10px;
+            box-shadow: 0 3px 12px #0000000d;
+        }
+
+        .stat-card small {
+            color: #64748b;
+            display: block;
+            margin-bottom: 8px;
+        }
+
+        .stat-card strong {
+            font-size: 25px;
+        }
+
+        .map-section {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 25px;
+            box-shadow: 0 3px 12px #0000000d;
+        }
+
+        #map {
+            width: 100%;
+            height: 480px;
+            margin-top: 15px;
+            border-radius: 10px;
+            z-index: 1;
+        }
+
+        .map-note {
+            margin-top: 12px;
+            color: #64748b;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        .legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-top: 12px;
+            font-size: 13px;
+            color: #475569;
+        }
+
+        .search-box {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+
+        input {
+            padding: 11px;
+            border: 1px solid #cbd5e1;
+            border-radius: 7px;
+            min-width: 250px;
+        }
+
+        .bus-card {
+            background: white;
+            padding: 22px;
+            border-radius: 12px;
+            margin-bottom: 18px;
+            box-shadow: 0 3px 12px #0000000d;
+        }
+
+        .bus-heading {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 18px;
+        }
+
+        .bus-heading h2 {
+            color: #1d4ed8;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 6px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .on-time {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .delayed {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .stopped {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .details {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 13px;
+        }
+
+        .detail {
+            background: #f8fafc;
+            padding: 14px;
+            border-radius: 8px;
+            min-width: 0;
+        }
+
+        .detail small {
+            display: block;
+            color: #64748b;
+            margin-bottom: 8px;
+        }
+
+        .detail strong {
+            overflow-wrap: anywhere;
+        }
+
+        .progress-area {
+            margin-top: 17px;
+        }
+
+        .progress-label {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            font-size: 13px;
+            margin-bottom: 7px;
+        }
+
+        .progress-track {
+            height: 9px;
+            background: #e2e8f0;
+            border-radius: 20px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: #2563eb;
+            border-radius: 20px;
+            transition: width 0.5s ease;
+        }
+
+        .verify {
+            background: #0891b2;
+            margin-top: 15px;
+        }
+
+        .message {
+            margin-top: 12px;
+            font-weight: bold;
+        }
+
+        .success {
+            color: #15803d;
+        }
+
+        .error {
+            color: #dc2626;
+        }
+
+        #loading {
+            margin: 18px 0;
+            color: #475569;
+        }
+
+        .bus-icon {
+            background: transparent;
+            border: none;
+            font-size: 25px;
+            text-align: center;
+            line-height: 30px;
+            filter: drop-shadow(1px 2px 2px #64748b);
+        }
+
+        @media(max-width: 800px) {
+            .stats {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .details {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media(max-width: 500px) {
+            .details {
+                grid-template-columns: 1fr;
+            }
+
+            #map {
+                height: 350px;
+            }
+
+            input {
+                width: 100%;
+                min-width: 0;
+            }
+        }
+    </style>
 </head>
+
 <body>
+
 <header>
-<h1>Smart Bus Monitoring System</h1>
-<p>Smart Public Transportation Dashboard</p>
+    <h1>🚌 SmartBus</h1>
+    <p>Smart City Public Transport and Live Bus Tracking</p>
 </header>
-<main>
-<h2>Dashboard Overview</h2>
-<div class="cards">
-<div class="card">Total Buses<h2 id="total">{{ buses|length }}</h2></div>
-<div class="card">On Time<h2 id="ontime">0</h2></div>
-<div class="card">Delayed<h2 id="delayed">0</h2></div>
+
+<div class="container">
+
+    <div class="topbar">
+        <div>
+            <h2>Passenger Dashboard</h2>
+            <p>Track buses, routes, locations and arrival information.</p>
+        </div>
+
+        <button onclick="loadBuses()">↻ Refresh Buses</button>
+    </div>
+
+    <!-- SUMMARY CARDS -->
+
+    <div class="stats">
+
+        <div class="stat-card">
+            <small>Total Buses</small>
+            <strong id="totalBuses">0</strong>
+        </div>
+
+        <div class="stat-card">
+            <small>On Time</small>
+            <strong id="onTimeBuses">0</strong>
+        </div>
+
+        <div class="stat-card">
+            <small>Delayed</small>
+            <strong id="delayedBuses">0</strong>
+        </div>
+
+        <div class="stat-card">
+            <small>High Crowd</small>
+            <strong id="highCrowdBuses">0</strong>
+        </div>
+
+    </div>
+
+    <!-- LIVE MAP -->
+
+    <div class="map-section">
+
+        <h2>📍 Live City Bus Map</h2>
+
+        <p>Watch buses move along their assigned simulated routes.</p>
+
+        <div id="map"></div>
+
+        <div class="legend">
+            <span>🚌 Bus location</span>
+            <span>🔵 Route path</span>
+            <span>📍 Route stop</span>
+        </div>
+
+        <p class="map-note">
+            Locations are simulated using route coordinates.
+            Bus positions refresh every 5 seconds.
+            A simulated one-way journey takes approximately 30 minutes.
+        </p>
+
+    </div>
+
+    <!-- SEARCH -->
+
+    <div class="search-box">
+
+        <input
+            type="text"
+            id="searchInput"
+            placeholder="Search bus number or route..."
+        >
+
+        <button onclick="searchBuses()">Search</button>
+
+        <button onclick="resetSearch()">Show All</button>
+
+    </div>
+
+    <p id="loading">Loading bus information...</p>
+
+    <div id="busList"></div>
+
 </div>
-<h2>Bus Information</h2>
-<table>
-<thead><tr><th>Bus Number</th><th>Route</th><th>Status</th><th>Passenger Crowd</th></tr></thead>
-<tbody id="busTable">
-{% for bus in buses %}
-<tr>
-<td>{{ bus.number }}</td>
-<td>{{ bus.route }}</td>
-<td>{{ bus.status }}</td>
-<td>{{ bus.crowd }}</td>
-</tr>
-{% endfor %}
-</tbody>
-</table>
-</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
 <script>
-async function refreshDashboard(){
-const response=await fetch("/api/buses");
-const buses=await response.json();
-document.getElementById("total").textContent=buses.length;
-document.getElementById("ontime").textContent=buses.filter(b=>b.status==="On Time").length;
-document.getElementById("delayed").textContent=buses.filter(b=>b.status==="Delayed").length;
-}
-refreshDashboard();
+
+    let allBuses = [];
+    let map;
+    let busMarkers = {};
+    let routeLayers = [];
+    let searchQuery = "";
+
+    // =====================================
+    // INITIALIZE MAP
+    // =====================================
+
+    function initializeMap() {
+
+        if (typeof L === "undefined") {
+            document.getElementById("loading").textContent =
+                "Map library could not load. Check your internet connection.";
+            return;
+        }
+
+        map = L.map("map").setView([12.2958, 76.6394], 11);
+
+        L.tileLayer(
+            "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+            {
+                attribution: "&copy; OpenStreetMap contributors",
+                maxZoom: 19
+            }
+        ).addTo(map);
+    }
+
+    // =====================================
+    // HTML SAFETY
+    // =====================================
+
+    function escapeHTML(value) {
+
+        return String(value ?? "").replace(/[&<>"']/g, function(char) {
+
+            return {
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#39;"
+            }[char];
+
+        });
+    }
+
+    // =====================================
+    // COORDINATES
+    // =====================================
+
+    function getLatitude(bus) {
+        return Number(bus.latitude ?? bus.lat);
+    }
+
+    function getLongitude(bus) {
+        return Number(bus.longitude ?? bus.lng ?? bus.lon);
+    }
+
+    // =====================================
+    // ROUTE LINES
+    // =====================================
+
+    async function loadRoutes() {
+
+        try {
+
+            const response = await fetch("/api/routes");
+
+            if (!response.ok) return;
+
+            const routes = await response.json();
+
+            routeLayers.forEach(layer => map.removeLayer(layer));
+            routeLayers = [];
+
+            const routeColors = [
+                "#2563eb",
+                "#dc2626",
+                "#16a34a",
+                "#9333ea",
+                "#ea580c",
+                "#0891b2",
+                "#be185d",
+                "#475569"
+            ];
+
+            routes.forEach((route, index) => {
+
+                const coordinates = route.stops.map(stop => [
+                    Number(stop.latitude),
+                    Number(stop.longitude)
+                ]);
+
+                const line = L.polyline(coordinates, {
+                    color: routeColors[index % routeColors.length],
+                    weight: 4,
+                    opacity: 0.65
+                }).addTo(map);
+
+                line.bindPopup(
+                    "<b>" + escapeHTML(route.name) + "</b>"
+                );
+
+                routeLayers.push(line);
+
+                route.stops.forEach(stop => {
+
+                    const marker = L.circleMarker(
+                        [stop.latitude, stop.longitude],
+                        {
+                            radius: 4,
+                            color: routeColors[index % routeColors.length],
+                            fillColor: "#ffffff",
+                            fillOpacity: 1,
+                            weight: 2
+                        }
+                    ).addTo(map);
+
+                    marker.bindPopup(
+                        escapeHTML(stop.name)
+                    );
+
+                    routeLayers.push(marker);
+
+                });
+
+            });
+
+        } catch (error) {
+
+            console.error("Route loading error:", error);
+
+        }
+    }
+
+    // =====================================
+    // BUS MARKER ICON
+    // =====================================
+
+    function createBusIcon(direction) {
+
+        const symbol = direction === "Returning" ? "🚌" : "🚌";
+
+        return L.divIcon({
+            html: symbol,
+            className: "bus-icon",
+            iconSize: [32, 32],
+            iconAnchor: [16, 16]
+        });
+    }
+
+    // =====================================
+    // UPDATE BUS MARKERS
+    // =====================================
+
+    function updateMap(buses) {
+
+        if (!map) return;
+
+        const currentIds = new Set();
+
+        buses.forEach(bus => {
+
+            const lat = getLatitude(bus);
+            const lon = getLongitude(bus);
+
+            if (
+                !Number.isFinite(lat) ||
+                !Number.isFinite(lon) ||
+                lat < -90 || lat > 90 ||
+                lon < -180 || lon > 180
+            ) {
+                return;
+            }
+
+            currentIds.add(String(bus.id));
+
+            const popup = `
+                <b>🚌 ${escapeHTML(bus.number)}</b><br>
+                Route: ${escapeHTML(bus.route)}<br>
+                Direction: ${escapeHTML(bus.direction_text || "Outbound")}<br>
+                Next Stop: ${escapeHTML(bus.next_stop || "Unknown")}<br>
+                ETA: ${Number(bus.eta_minutes || 0).toFixed(1)} min<br>
+                Status: ${escapeHTML(bus.status)}<br>
+                Crowd: ${escapeHTML(bus.crowd)}<br>
+                Progress: ${Number(bus.progress_percent || 0)}%
+            `;
+
+            if (busMarkers[bus.id]) {
+
+                busMarkers[bus.id].setLatLng([lat, lon]);
+
+                busMarkers[bus.id].setPopupContent(popup);
+
+            } else {
+
+                busMarkers[bus.id] = L.marker(
+                    [lat, lon],
+                    {
+                        icon: createBusIcon(bus.direction_text)
+                    }
+                ).addTo(map);
+
+                busMarkers[bus.id].bindPopup(popup);
+
+            }
+
+        });
+
+        // Remove old markers.
+
+        Object.keys(busMarkers).forEach(id => {
+
+            if (!currentIds.has(String(id))) {
+
+                map.removeLayer(busMarkers[id]);
+
+                delete busMarkers[id];
+
+            }
+
+        });
+
+    }
+
+    // =====================================
+    // DASHBOARD STATISTICS
+    // =====================================
+
+    function updateStatistics(buses) {
+
+        document.getElementById("totalBuses").textContent =
+            buses.length;
+
+        document.getElementById("onTimeBuses").textContent =
+            buses.filter(bus => bus.status === "On Time").length;
+
+        document.getElementById("delayedBuses").textContent =
+            buses.filter(bus => bus.status === "Delayed").length;
+
+        document.getElementById("highCrowdBuses").textContent =
+            buses.filter(bus => bus.crowd === "High").length;
+
+    }
+
+    // =====================================
+    // LOAD BUS DATA
+    // =====================================
+
+    async function loadBuses() {
+
+        const loading = document.getElementById("loading");
+
+        try {
+
+            const response = await fetch("/api/buses");
+
+            if (!response.ok) {
+
+                throw new Error(
+                    "Could not load buses. Please log in again."
+                );
+
+            }
+
+            allBuses = await response.json();
+
+            updateStatistics(allBuses);
+
+            updateMap(allBuses);
+
+            const query = searchQuery.toLowerCase();
+
+            const filtered = query
+                ? allBuses.filter(bus =>
+                    String(bus.number).toLowerCase().includes(query) ||
+                    String(bus.route).toLowerCase().includes(query)
+                )
+                : allBuses;
+
+            displayBuses(filtered);
+
+            const located = allBuses.filter(bus =>
+                Number.isFinite(getLatitude(bus)) &&
+                Number.isFinite(getLongitude(bus))
+            ).length;
+
+            loading.textContent =
+                "Showing " + filtered.length +
+                " of " + allBuses.length +
+                " buses | " + located +
+                " locations available | Live simulation active";
+
+        } catch (error) {
+
+            loading.textContent = "Error: " + error.message;
+
+        }
+
+    }
+
+    // =====================================
+    // DISPLAY BUS CARDS
+    // =====================================
+
+    function displayBuses(buses) {
+
+        const busList = document.getElementById("busList");
+
+        busList.innerHTML = "";
+
+        if (buses.length === 0) {
+
+            busList.innerHTML =
+                "<p>No matching buses found.</p>";
+
+            return;
+        }
+
+        buses.forEach(bus => {
+
+            const card = document.createElement("div");
+
+            card.className = "bus-card";
+
+            const lat = getLatitude(bus);
+            const lon = getLongitude(bus);
+
+            const locationText =
+                Number.isFinite(lat) && Number.isFinite(lon)
+                ? lat.toFixed(5) + ", " + lon.toFixed(5)
+                : "Location not available";
+
+            const progress = Math.max(
+                0,
+                Math.min(100, Number(bus.progress_percent || 0))
+            );
+
+            const statusClass =
+                bus.status === "On Time" ? "on-time" :
+                bus.status === "Delayed" ? "delayed" :
+                "stopped";
+
+            const crowdColor =
+                bus.crowd === "High" ? "#dc2626" :
+                bus.crowd === "Medium" ? "#d97706" :
+                "#15803d";
+
+            card.innerHTML = `
+
+                <div class="bus-heading">
+
+                    <h2>🚌 Bus ${escapeHTML(bus.number)}</h2>
+
+                    <span class="badge ${statusClass}">
+                        ${escapeHTML(bus.status)}
+                    </span>
+
+                </div>
+
+                <div class="details">
+
+                    <div class="detail">
+                        <small>Route</small>
+                        <strong>${escapeHTML(bus.route)}</strong>
+                    </div>
+
+                    <div class="detail">
+                        <small>Passenger Crowd</small>
+                        <strong style="color:${crowdColor}">
+                            ${escapeHTML(bus.crowd)}
+                        </strong>
+                    </div>
+
+                    <div class="detail">
+                        <small>Travel Direction</small>
+                        <strong>${escapeHTML(bus.direction_text || "Outbound")}</strong>
+                    </div>
+
+                    <div class="detail">
+                        <small>Current Location</small>
+                        <strong>${escapeHTML(locationText)}</strong>
+                    </div>
+
+                    <div class="detail">
+                        <small>Next Stop</small>
+                        <strong>${escapeHTML(bus.next_stop || "Calculating...")}</strong>
+                    </div>
+
+                    <div class="detail">
+                        <small>Estimated Arrival</small>
+                        <strong>${Number(bus.eta_minutes || 0).toFixed(1)} minutes</strong>
+                    </div>
+
+                </div>
+
+                <div class="progress-area">
+
+                    <div class="progress-label">
+                        <strong>Journey Progress</strong>
+                        <strong>${progress.toFixed(1)}%</strong>
+                    </div>
+
+                    <div class="progress-track">
+                        <div class="progress-fill"
+                             style="width:${progress}%">
+                        </div>
+                    </div>
+
+                </div>
+
+                <button class="verify"
+                        onclick="verifyRoute(${Number(bus.id)})">
+                    Verify Route
+                </button>
+
+                <p class="message" id="message-${Number(bus.id)}"></p>
+
+            `;
+
+            busList.appendChild(card);
+
+        });
+
+    }
+
+    // =====================================
+    // SEARCH BUSES
+    // =====================================
+
+    function searchBuses() {
+
+        searchQuery = document
+            .getElementById("searchInput")
+            .value.trim();
+
+        const query = searchQuery.toLowerCase();
+
+        const filtered = allBuses.filter(bus =>
+
+            String(bus.number || "").toLowerCase().includes(query) ||
+            String(bus.route || "").toLowerCase().includes(query)
+
+        );
+
+        displayBuses(filtered);
+
+    }
+
+    // =====================================
+    // SHOW ALL BUSES
+    // =====================================
+
+    function resetSearch() {
+
+        document.getElementById("searchInput").value = "";
+
+        searchQuery = "";
+
+        displayBuses(allBuses);
+
+    }
+
+    // =====================================
+    // VERIFY ROUTE USING BACKEND
+    // =====================================
+
+    async function verifyRoute(busId) {
+
+        const bus = allBuses.find(
+            item => Number(item.id) === Number(busId)
+        );
+
+        const message = document.getElementById(
+            "message-" + busId
+        );
+
+        if (!bus) return;
+
+        try {
+
+            const response = await fetch(
+                "/api/verify-route?route=" +
+                encodeURIComponent(bus.route)
+            );
+
+            const result = await response.json();
+
+            if (response.ok && result.verified) {
+
+                message.className = "message success";
+
+                message.textContent =
+                    "✓ Route verified: " + bus.route +
+                    " | Bus: " + bus.number;
+
+            } else {
+
+                message.className = "message error";
+
+                message.textContent =
+                    result.message || "Route verification failed.";
+
+            }
+
+        } catch (error) {
+
+            message.className = "message error";
+
+            message.textContent = "Unable to verify route.";
+
+        }
+
+    }
+
+    // =====================================
+    // SEARCH WHILE TYPING
+    // =====================================
+
+    document.getElementById("searchInput")
+        .addEventListener("input", searchBuses);
+
+    // =====================================
+    // START APPLICATION
+    // =====================================
+
+    initializeMap();
+
+    loadRoutes();
+
+    loadBuses();
+
+    // Refresh bus positions every 5 seconds.
+
+    setInterval(loadBuses, 5000);
+
+    // Refresh route information every 60 seconds.
+
+    setInterval(loadRoutes, 60000);
+
 </script>
+
 </body>
 </html>
